@@ -1,11 +1,10 @@
 (() => {
   'use strict';
 
-  const MODEL_OPTIONS = {
-    expectedInputs: [{ type: 'text', languages: ['en'] }],
-    expectedOutputs: [{ type: 'text', languages: ['en'] }]
-  };
-  const SYSTEM_PROMPT = 'You are a helpful assistant running entirely on the user’s device. Answer clearly and honestly. Do not claim to have browsed the web, called tools, or accessed data outside this conversation.';
+  // Tiny instruct model, loaded and run locally in WebAssembly (CPU fallback).
+  // This downloads code/model files, but never sends prompts to an inference API.
+  const MODEL_ID = 'onnx-community/SmolLM2-135M-Instruct-ONNX-MHA';
+  const SYSTEM_PROMPT = 'You are a helpful, concise assistant. Answer clearly and honestly. You do not have web access or external tools.';
   const $ = id => document.getElementById(id);
   const els = {
     messages: $('messages'), prompt: $('prompt'), send: $('sendButton'), stop: $('stopButton'),
@@ -15,11 +14,11 @@
   const storage = { chats: 'hackerai.chats', active: 'hackerai.activeChat' };
   let chats = loadChats();
   let activeId = localStorage.getItem(storage.active);
-  let abortController = null;
-  let modelSession = null;
-  let sessionChatId = null;
-  let sessionHasPrompt = false;
-  let createPromise = null;
+  let model = null;
+  let modelPromise = null;
+  let transformers = null;
+  let activeStopper = null;
+  let activeRun = null;
 
   function loadChats() {
     try {
@@ -40,64 +39,44 @@
       el.className = 'model-status' + (state ? ' ' + state : '');
     });
   }
-  async function checkAvailability() {
-    if (!('LanguageModel' in window)) {
-      showStatus('On-device AI not supported in this browser', 'warn');
-      return 'unavailable';
+  function checkSupport() {
+    if (typeof WebAssembly === 'undefined' || !('WebAssembly' in window)) {
+      showStatus('This browser lacks WebAssembly support', 'warn');
+      return false;
     }
-    try {
-      const state = await LanguageModel.availability(MODEL_OPTIONS);
-      if (state === 'available') showStatus('On-device AI ready · no API keys', 'ready');
-      else if (state === 'downloadable') showStatus('Model download needed · send a message to start', '');
-      else if (state === 'downloading') showStatus('On-device model is downloading…', '');
-      else showStatus('On-device AI unavailable on this device', 'warn');
-      return state;
-    } catch (error) {
-      showStatus('Could not check on-device AI: ' + error.message, 'warn');
-      return 'unavailable';
-    }
+    showStatus(model ? 'Local model ready · no API keys' : 'Local model downloads on first message', 'ready');
+    return true;
   }
-  function destroySession() {
-    if (modelSession && typeof modelSession.destroy === 'function') modelSession.destroy();
-    modelSession = null;
-    sessionChatId = null;
-    sessionHasPrompt = false;
-    createPromise = null;
-  }
-  function ensureSession(chat, signal) {
-    if (modelSession && sessionChatId === chat.id) return Promise.resolve(modelSession);
-    if (createPromise && sessionChatId === chat.id) return createPromise;
-    destroySession();
-    if (!('LanguageModel' in window)) throw new Error('On-device AI is not supported in this browser. See README for supported-browser details.');
-    sessionChatId = chat.id;
-    showStatus('Starting the on-device model…', '');
-    // This is invoked directly from the Send button gesture. The browser may begin
-    // downloading its local model here; no application API key or inference server is used.
-    createPromise = LanguageModel.create({
-      ...MODEL_OPTIONS,
-      monitor(monitor) {
-        monitor.addEventListener('downloadprogress', event => {
-          const percent = Math.round(event.loaded * 100);
-          showStatus('Downloading on-device model · ' + percent + '%', '');
-        });
-      }
-    }).then(session => {
-      modelSession = session;
-      showStatus('On-device AI ready · no API keys', 'ready');
-      return session;
+  async function loadModel() {
+    if (model) return model;
+    if (modelPromise) return modelPromise;
+    if (!checkSupport()) throw new Error('This browser does not support WebAssembly, which the local model needs.');
+    showStatus('Loading local AI model… first download may take a while', '');
+    modelPromise = import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/+esm').then(library => {
+      transformers = library;
+      return library.pipeline('text-generation', MODEL_ID, {
+        device: 'wasm',
+        dtype: 'q4',
+        progress_callback(progress) {
+          if (progress?.status === 'progress' && Number.isFinite(progress.progress)) {
+            showStatus('Downloading local model · ' + Math.round(progress.progress) + '%', '');
+          } else if (progress?.status === 'done') {
+            showStatus('Preparing local model…', '');
+          }
+        }
+      });
+    }).then(loaded => {
+      model = loaded;
+      showStatus('Local model ready · no API keys', 'ready');
+      return model;
     }).catch(error => {
-      sessionChatId = null;
-      createPromise = null;
-      const reason = error.name === 'NotAllowedError'
-        ? 'The browser blocked model setup. Press Send again from this page to allow the on-device model to start.'
-        : 'Could not start the on-device model: ' + error.message;
-      showStatus('On-device model not ready', 'warn');
-      throw new Error(reason);
+      modelPromise = null;
+      showStatus('Could not load local model · check connection/storage', 'warn');
+      throw new Error('Could not download or initialize the local model: ' + (error.message || String(error)));
     });
-    return createPromise;
+    return modelPromise;
   }
   function createChat() {
-    destroySession();
     const chat = { id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), title: 'New chat', messages: [] };
     chats.unshift(chat);
     activeId = chat.id;
@@ -128,7 +107,7 @@
   function renderMessages() {
     const chat = activeChat();
     if (!chat || !chat.messages.length) {
-      els.messages.innerHTML = '<div class="empty"><div><h1>How can I help?</h1><div>Your conversation runs locally in a supported browser.</div></div></div>';
+      els.messages.innerHTML = '<div class="empty"><div><h1>How can I help?</h1><div>Your prompts stay on this device. The local model downloads on first use.</div></div></div>';
       return;
     }
     els.messages.innerHTML = '<div class="thread"></div>';
@@ -143,7 +122,6 @@
       button.textContent = chat.title || 'New chat';
       button.title = button.textContent;
       button.onclick = () => {
-        if (activeId !== chat.id) destroySession();
         activeId = chat.id;
         persist();
         renderMessages();
@@ -174,38 +152,45 @@
     const assistant = { role: 'assistant', content: '' };
     addStoredMessage(chat, assistant);
     renderMessages();
-    const controller = new AbortController();
-    abortController = controller;
+    const bubble = els.messages.querySelector('.thread .message:last-child .content');
+    const run = { stopped: false };
+    activeRun = run;
     updateButtons(true);
     try {
-      // Start model creation during the user gesture if this browser needs to fetch
-      // its on-device model. The app itself sends no network requests.
-      const sessionPromise = ensureSession(chat, controller.signal);
-      const session = await sessionPromise;
-      if (controller.signal.aborted) throw new DOMException('Stopped', 'AbortError');
-      let input;
-      if (!sessionHasPrompt) {
-        input = [{ role: 'system', content: SYSTEM_PROMPT }, ...chat.messages
-          .filter(message => message.content && !(message.role === 'assistant' && message === assistant))
-          .map(message => ({ role: message.role, content: message.content }))];
-      } else {
-        input = text;
-      }
-      const stream = session.promptStreaming(input, { signal: controller.signal });
-      sessionHasPrompt = true;
-      const bubble = els.messages.querySelector('.thread .message:last-child .content');
-      for await (const chunk of stream) {
-        assistant.content += chunk;
-        // Render generated text only as escaped text; model output is untrusted.
-        if (bubble) bubble.innerHTML = safeFormat(assistant.content);
-        els.messages.scrollTop = els.messages.scrollHeight;
-        persist();
-      }
-      if (!assistant.content) assistant.content = '(No response content.)';
+      const generator = await loadModel();
+      if (run.stopped) throw new DOMException('Stopped', 'AbortError');
+      const history = chat.messages
+        .filter(message => message.content && !(message.role === 'assistant' && message === assistant))
+        .slice(-8)
+        .map(message => ({ role: message.role, content: message.content }));
+      const input = [{ role: 'system', content: SYSTEM_PROMPT }, ...history];
+      const stopper = new transformers.InterruptableStoppingCriteria();
+      activeStopper = stopper;
+      const streamer = new transformers.TextStreamer(generator.tokenizer, {
+        skip_prompt: true,
+        skip_special_tokens: true,
+        callback_function(chunk) {
+          if (run.stopped) return;
+          assistant.content += chunk;
+          if (bubble) bubble.innerHTML = safeFormat(assistant.content);
+          els.messages.scrollTop = els.messages.scrollHeight;
+          persist();
+        }
+      });
+      await generator(input, {
+        max_new_tokens: 160,
+        do_sample: true,
+        temperature: 0.7,
+        top_p: 0.9,
+        streamer,
+        stopping_criteria: stopper
+      });
+      if (run.stopped && !assistant.content) assistant.content = 'Generation stopped.';
+      else if (!assistant.content) assistant.content = '(No response content.)';
       persist();
       renderMessages();
     } catch (error) {
-      if (error.name === 'AbortError') {
+      if (error.name === 'AbortError' || run.stopped) {
         if (!assistant.content) assistant.content = 'Generation stopped.';
         persist();
         renderMessages();
@@ -216,15 +201,17 @@
         renderMessages();
       }
     } finally {
-      abortController = null;
+      activeRun = null;
+      activeStopper = null;
       updateButtons(false);
+      if (model) showStatus('Local model ready · no API keys', 'ready');
     }
   }
 
   els.form.addEventListener('submit', event => {
     event.preventDefault();
     const text = els.prompt.value.trim();
-    if (text && !abortController) sendMessage(text);
+    if (text && !activeRun) sendMessage(text);
   });
   els.prompt.addEventListener('input', resizePrompt);
   els.prompt.addEventListener('keydown', event => {
@@ -234,9 +221,12 @@
     }
   });
   $('newChat').onclick = createChat;
-  $('settingsButton').onclick = checkAvailability;
+  $('settingsButton').onclick = checkSupport;
   $('mobileMenu').onclick = () => els.sidebar.classList.toggle('open');
-  $('stopButton').onclick = () => abortController?.abort();
+  $('stopButton').onclick = () => {
+    if (activeRun) activeRun.stopped = true;
+    activeStopper?.interrupt();
+  };
 
   renderChatList();
   if (activeChat()) renderMessages();
@@ -244,5 +234,5 @@
     activeId = chats[0].id;
     renderMessages();
   } else renderMessages();
-  checkAvailability();
+  checkSupport();
 })();
