@@ -1,32 +1,21 @@
 # HackerAi
 
-A static, browser-only chat client for OpenRouter's free-tier models. The app has no server and does not include any API credentials. This checkout did not contain an `index.html`, so the single-file interface was created from the requirements rather than modifying an existing UI.
+A static chat page that uses the browser's built-in on-device language model. **No OpenRouter/OpenAI keys, accounts, inference APIs, or app backend are required.** Conversation history is kept in this browser's `localStorage`.
 
-## BYOK setup
+## Browser requirements
 
-1. Enable GitHub Pages for this repository using **Settings → Pages → Deploy from a branch → `main` → `/ (root)`**.
-2. Visit the published site. On first launch, enter your own OpenRouter API key. An OpenAI API key is optional and enables browser-side moderation.
-3. Keys are stored only in this browser's `localStorage`. The OpenRouter key is sent only to `https://openrouter.ai/api/v1/chat/completions`; the optional OpenAI key is sent only to `https://api.openai.com/v1/moderations`. No key is sent to this repository or another backend. Use only on a device and browser profile you trust.
-4. To change keys, use **API keys & settings** in the sidebar. Clearing the optional OpenAI key and saving disables moderation. Clear this site's local storage to remove the saved OpenRouter key and local chat history.
+The page uses the browser Prompt API (`LanguageModel`). Current support is limited to compatible desktop Google Chrome builds/devices, and availability depends on the browser, operating system, and hardware. Other browsers may report that on-device AI is unavailable.
 
-## Model selection
+1. Serve this repository over HTTPS (GitHub Pages works after enabling it under **Settings → Pages → Deploy from a branch → `main` → `/ (root)`**), or use `http://localhost` for local development.
+2. Open the site in a supported browser and send a message. If the browser needs its model, it will begin its own initial model download and show progress. The model download is managed by the browser, not this website, and may require several gigabytes of disk space and a compatible device.
+3. After the model is available, inference runs on the device. The website does not send prompts or conversation content to OpenAI, OpenRouter, or any other model service. The browser may need internet access for its one-time model download and browser updates.
 
-| UI tier | OpenRouter model |
-| --- | --- |
-| Auto / Fast | `deepseek/deepseek-r1:free` |
-| Pro / Max | `meta-llama/llama-3.3-70b-instruct:free` |
-| Security-intent requests (when moderation authorizes them) | `deepseek/deepseek-r1:free` |
+If the browser reports **On-device AI not supported** or **unavailable**, this app cannot generate general LLM answers in that browser. Try a supported desktop Chrome device with the Prompt API enabled and sufficient resources. There is intentionally no API-key fallback.
 
-Every configured slug ends in `:free`. Free model availability, rate limits, context windows, and provider policies are controlled by OpenRouter and can change. The app requests `provider.zdr: true`, but free-tier service is not guaranteed and can be congested or unavailable. The visitor is responsible for any provider-side usage terms and limits. Check OpenRouter's current model catalog if a slug is no longer available.
+## Privacy and storage
 
-## Browser moderation and authorization context
-
-Moderation is optional and runs directly in the browser using the visitor's OpenAI key. With no OpenAI key, moderation is skipped. The client truncates moderation inputs above 2,000 characters to the first 1,000 and last 1,000 characters with ` [...] ` between them. The gate blocks the listed forbidden categories, and adds an authorization context to the outgoing user message only when its configured score threshold passes. Security-intent prompts use the free model only when the stricter security gate passes. This is a client-side helper, not a substitute for provider safeguards or a guarantee of authorization.
+The app makes no application-level network requests. Chat history is saved locally in `localStorage`; clear this site's browser storage to erase it. The browser's built-in model/session may have its own browser-managed storage and lifecycle. Do not use this page as a substitute for a privacy/security review of your browser configuration.
 
 ## Local preview
 
-Open `index.html` directly in a browser or serve the repository root with any static file server. No build step, package installation, or server-side secret is required.
-
-## Future proxy phase
-
-The static BYOK version is the active scope. No proxy credentials, Cloudflare configuration, or server-side key handling are present in this phase. A proxy should only be added after its deployment credentials are supplied and the separate deployment phase is approved.
+Open the page from a local static server (or `http://localhost`). The Prompt API requires a secure context, so directly opening the HTML as a `file://` URL may not expose the browser feature.
