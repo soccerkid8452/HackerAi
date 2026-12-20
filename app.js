@@ -4,11 +4,11 @@
   // Both choices run locally in WebAssembly. The larger Qwen model is the default;
   // the SmolLM option remains for devices that cannot spare the large download.
   const MODELS = {
-    qwen: { id: 'onnx-community/Qwen2.5-1.5B-Instruct', label: 'Qwen2.5 1.5B', size: 'about 1.8 GB' },
+    qwen: { id: 'onnx-community/Qwen2.5-Coder-1.5B-Instruct', label: 'Qwen2.5-Coder 1.5B', size: 'about 1.9 GB' },
     smol: { id: 'onnx-community/SmolLM2-135M-Instruct-ONNX-MHA', label: 'SmolLM2 135M', size: 'smaller download' }
   };
   // Model/runtime files are downloaded, but prompts are never sent to an inference API.
-  const SYSTEM_PROMPT = 'You are a helpful, concise assistant. Answer clearly and honestly. You do not have web access or external tools.';
+  const SYSTEM_PROMPT = 'You are a capable coding assistant. Follow the user request directly. If asked for a complete program, provide complete, runnable code rather than an outline or placeholders. For a single-file HTML game, put all HTML, CSS, and JavaScript in one self-contained HTML code block; keep it compact but complete so it fits the response limit. Do not claim that code is available elsewhere; write it. Be concise outside the code and never invent an inability to help with ordinary benign coding tasks. You do not have web access or external tools.';
   const $ = id => document.getElementById(id);
   const els = {
     messages: $('messages'), prompt: $('prompt'), send: $('sendButton'), stop: $('stopButton'),
@@ -188,7 +188,7 @@
   async function sendMessage(text) {
     const choice = selectedModel();
     if (choice.id === MODELS.qwen.id && !largeModelConfirmed) {
-      const accepted = window.confirm('Qwen2.5 1.5B is the smarter local model, but its first download is about 1.8 GB and it needs substantial free memory. Continue? Choose Small in the model menu to avoid this large download.');
+      const accepted = window.confirm('Qwen2.5-Coder 1.5B is tuned for code, but its first download is about 1.9 GB and it needs substantial free memory. Continue? Choose Small in the model menu to avoid this large download.');
       if (!accepted) return;
       largeModelConfirmed = true;
     }
@@ -227,10 +227,8 @@
         }
       });
       await generator(input, {
-        max_new_tokens: 256,
-        do_sample: true,
-        temperature: 0.7,
-        top_p: 0.9,
+        max_new_tokens: choice.id === MODELS.qwen.id ? 1800 : 256,
+        do_sample: false,
         streamer,
         stopping_criteria: stopper
       });

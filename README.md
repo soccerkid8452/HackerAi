@@ -6,7 +6,7 @@ A static chat page that runs a compact language model locally in the browser usi
 
 The app is designed for modern browsers with JavaScript modules and WebAssembly. It uses a CPU/WASM backend rather than the browser-specific Prompt API or requiring WebGPU, so it should work in a much broader range of browsers. No web app can guarantee support in every old, restricted, or unusual browser; HTTPS, a working WebAssembly implementation, enough memory, and outbound access for initial downloads are required.
 
-The model menu offers two local choices. **Smart (default)** uses `onnx-community/Qwen2.5-1.5B-Instruct` with q4 weights (about 1.8 GB for the model file); **Small** uses `onnx-community/SmolLM2-135M-Instruct-ONNX-MHA` for lower download and memory requirements. The browser asks before downloading the larger model. It may be too slow or memory-intensive on older phones and low-memory devices.
+The model menu offers two local choices. **Code (default)** uses the code-specialized `onnx-community/Qwen2.5-Coder-1.5B-Instruct` with q4 weights (about 1.9 GB for the model file); **Small** uses `onnx-community/SmolLM2-135M-Instruct-ONNX-MHA` for lower download and memory requirements. The browser asks before downloading the larger model. It may be too slow or memory-intensive on older phones and low-memory devices. Code mode allows up to 1,800 generated tokens so it can return longer complete examples.
 
 On first use, the page downloads the Transformers.js runtime from jsDelivr and the selected quantized model files from Hugging Face. The browser caches these files for later use. If either asset host is blocked, loading fails with an error in the chat.
 
