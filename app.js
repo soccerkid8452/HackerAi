@@ -1,24 +1,30 @@
 (() => {
   'use strict';
 
-  // Tiny instruct model, loaded and run locally in WebAssembly (CPU fallback).
-  // This downloads code/model files, but never sends prompts to an inference API.
-  const MODEL_ID = 'onnx-community/SmolLM2-135M-Instruct-ONNX-MHA';
+  // Both choices run locally in WebAssembly. The larger Qwen model is the default;
+  // the SmolLM option remains for devices that cannot spare the large download.
+  const MODELS = {
+    qwen: { id: 'onnx-community/Qwen2.5-1.5B-Instruct', label: 'Qwen2.5 1.5B', size: 'about 1.8 GB' },
+    smol: { id: 'onnx-community/SmolLM2-135M-Instruct-ONNX-MHA', label: 'SmolLM2 135M', size: 'smaller download' }
+  };
+  // Model/runtime files are downloaded, but prompts are never sent to an inference API.
   const SYSTEM_PROMPT = 'You are a helpful, concise assistant. Answer clearly and honestly. You do not have web access or external tools.';
   const $ = id => document.getElementById(id);
   const els = {
     messages: $('messages'), prompt: $('prompt'), send: $('sendButton'), stop: $('stopButton'),
-    form: $('composer'), chatList: $('chatList'), sidebar: $('sidebar'),
+    form: $('composer'), chatList: $('chatList'), sidebar: $('sidebar'), modelSelect: $('modelSelect'),
     status: $('modelStatus'), sidebarStatus: $('sidebarStatus')
   };
   const storage = { chats: 'hackerai.chats', active: 'hackerai.activeChat' };
   let chats = loadChats();
   let activeId = localStorage.getItem(storage.active);
   let model = null;
+  let loadedModelId = null;
   let modelPromise = null;
   let transformers = null;
   let activeStopper = null;
   let activeRun = null;
+  let largeModelConfirmed = false;
 
   function loadChats() {
     try {
@@ -39,40 +45,50 @@
       el.className = 'model-status' + (state ? ' ' + state : '');
     });
   }
+  function selectedModel() { return MODELS[els.modelSelect.value] || MODELS.qwen; }
   function checkSupport() {
     if (typeof WebAssembly === 'undefined' || !('WebAssembly' in window)) {
       showStatus('This browser lacks WebAssembly support', 'warn');
       return false;
     }
-    showStatus(model ? 'Local model ready · no API keys' : 'Local model downloads on first message', 'ready');
+    const choice = selectedModel();
+    showStatus(model && loadedModelId === choice.id ? choice.label + ' ready · local' : choice.label + ' downloads on first use', 'ready');
     return true;
   }
-  async function loadModel() {
-    if (model) return model;
+  async function loadModel(choice) {
+    if (model && loadedModelId === choice.id) return model;
     if (modelPromise) return modelPromise;
     if (!checkSupport()) throw new Error('This browser does not support WebAssembly, which the local model needs.');
-    showStatus('Loading local AI model… first download may take a while', '');
+    if (model) {
+      const previous = model;
+      model = null;
+      loadedModelId = null;
+      try { await previous.model?.dispose?.(); } catch { /* release best-effort */ }
+    }
+    showStatus('Loading ' + choice.label + ' locally… first download may take a while', '');
     modelPromise = import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/+esm').then(library => {
       transformers = library;
-      return library.pipeline('text-generation', MODEL_ID, {
+      return library.pipeline('text-generation', choice.id, {
         device: 'wasm',
         dtype: 'q4',
         progress_callback(progress) {
           if (progress?.status === 'progress' && Number.isFinite(progress.progress)) {
-            showStatus('Downloading local model · ' + Math.round(progress.progress) + '%', '');
+            showStatus('Downloading ' + choice.label + ' · ' + Math.round(progress.progress) + '%', '');
           } else if (progress?.status === 'done') {
-            showStatus('Preparing local model…', '');
+            showStatus('Preparing ' + choice.label + '…', '');
           }
         }
       });
     }).then(loaded => {
       model = loaded;
-      showStatus('Local model ready · no API keys', 'ready');
+      loadedModelId = choice.id;
+      modelPromise = null;
+      showStatus(choice.label + ' ready · local', 'ready');
       return model;
     }).catch(error => {
       modelPromise = null;
-      showStatus('Could not load local model · check connection/storage', 'warn');
-      throw new Error('Could not download or initialize the local model: ' + (error.message || String(error)));
+      showStatus('Could not load ' + choice.label + ' · check connection/storage', 'warn');
+      throw new Error('Could not download or initialize ' + choice.label + ': ' + (error.message || String(error)));
     });
     return modelPromise;
   }
@@ -161,6 +177,7 @@
     els.send.hidden = busy;
     els.stop.hidden = !busy;
     els.send.disabled = busy;
+    els.modelSelect.disabled = busy;
   }
   function resizePrompt() {
     els.prompt.style.height = 'auto';
@@ -169,6 +186,12 @@
   function closeSidebar() { els.sidebar.classList.remove('open'); }
 
   async function sendMessage(text) {
+    const choice = selectedModel();
+    if (choice.id === MODELS.qwen.id && !largeModelConfirmed) {
+      const accepted = window.confirm('Qwen2.5 1.5B is the smarter local model, but its first download is about 1.8 GB and it needs substantial free memory. Continue? Choose Small in the model menu to avoid this large download.');
+      if (!accepted) return;
+      largeModelConfirmed = true;
+    }
     const chat = ensureChat();
     if (chat.messages.length === 0) chat.title = text.trim().slice(0, 44) || 'New chat';
     addStoredMessage(chat, { role: 'user', content: text });
@@ -183,7 +206,7 @@
     activeRun = run;
     updateButtons(true);
     try {
-      const generator = await loadModel();
+      const generator = await loadModel(choice);
       if (run.stopped) throw new DOMException('Stopped', 'AbortError');
       const history = chat.messages
         .filter(message => message.content && !(message.role === 'assistant' && message === assistant))
@@ -204,7 +227,7 @@
         }
       });
       await generator(input, {
-        max_new_tokens: 160,
+        max_new_tokens: 256,
         do_sample: true,
         temperature: 0.7,
         top_p: 0.9,
@@ -230,7 +253,7 @@
       activeRun = null;
       activeStopper = null;
       updateButtons(false);
-      if (model) showStatus('Local model ready · no API keys', 'ready');
+      if (model) showStatus(MODELS[loadedModelId === MODELS.qwen.id ? 'qwen' : 'smol'].label + ' ready · local', 'ready');
     }
   }
 
@@ -248,6 +271,10 @@
   });
   $('newChat').onclick = createChat;
   $('settingsButton').onclick = checkSupport;
+  els.modelSelect.addEventListener('change', () => {
+    const choice = selectedModel();
+    showStatus(model && loadedModelId === choice.id ? choice.label + ' ready · local' : choice.label + ' downloads on first use', 'ready');
+  });
   $('mobileMenu').onclick = () => els.sidebar.classList.toggle('open');
   $('stopButton').onclick = () => {
     if (activeRun) activeRun.stopped = true;
