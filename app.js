@@ -1,11 +1,22 @@
 (() => {
   'use strict';
 
-  // Both choices run locally in WebAssembly. The larger Qwen model is the default;
-  // the SmolLM option remains for devices that cannot spare the large download.
+  // q4 ONNX weights compatible with the Transformers.js text-generation pipeline.
+  // Sizes are approximate total model-weight downloads (including external ONNX data files).
   const MODELS = {
-    qwen: { id: 'onnx-community/Qwen2.5-Coder-1.5B-Instruct', label: 'Qwen2.5-Coder 1.5B', size: 'about 1.9 GB' },
-    smol: { id: 'onnx-community/SmolLM2-135M-Instruct-ONNX-MHA', label: 'SmolLM2 135M', size: 'smaller download' }
+    auto: { id: 'onnx-community/SmolLM2-135M-Instruct-ONNX-MHA', label: 'Auto · SmolLM2 135M', size: '~182 MB', sizeGB: 0.182, code: false },
+    smol: { id: 'onnx-community/SmolLM2-135M-Instruct-ONNX-MHA', label: 'SmolLM2 Instruct · 135M', size: '~182 MB', sizeGB: 0.182, code: false },
+    qwen2: { id: 'onnx-community/Qwen2-0.5B-Instruct-ONNX', label: 'Qwen2 Instruct · 0.5B', size: '~769 MB', sizeGB: 0.769, code: false },
+    qwen25: { id: 'onnx-community/Qwen2.5-0.5B-Instruct', label: 'Qwen2.5 Instruct · 0.5B', size: '~786 MB', sizeGB: 0.786, code: false },
+    gemma3: { id: 'onnx-community/gemma-3-1b-it-ONNX-GQA', label: 'Gemma 3 Instruct · 1B', size: '~859 MB', sizeGB: 0.859, code: false },
+    coder05: { id: 'onnx-community/Qwen2.5-Coder-0.5B-Instruct', label: 'Qwen2.5-Coder · 0.5B', size: '~862 MB', sizeGB: 0.862, code: true },
+    vero: { id: 'MagmaStudios/VERO-Spark-Instruct-ONNX', label: 'VERO Spark Instruct · 1.12B', size: '~974 MB', sizeGB: 0.974, code: false },
+    llama1: { id: 'onnx-community/Llama-3.2-1B-Instruct-ONNX', label: 'Llama 3.2 Instruct · 1B', size: '~1.69 GB', sizeGB: 1.69, code: false },
+    qwen15: { id: 'onnx-community/Qwen2.5-1.5B-Instruct', label: 'Qwen2.5 Instruct · 1.5B', size: '~1.79 GB', sizeGB: 1.79, code: false },
+    coder15: { id: 'onnx-community/Qwen2.5-Coder-1.5B-Instruct', label: 'Qwen2.5-Coder · 1.5B', size: '~1.92 GB', sizeGB: 1.92, code: true },
+    granite2: { id: 'onnx-community/granite-3.0-2b-instruct', label: 'Granite 3 Instruct · 2B', size: '~1.93 GB', sizeGB: 1.93, code: false },
+    coder3: { id: 'onnx-community/Qwen2.5-Coder-3B-Instruct', label: 'Qwen2.5-Coder · 3B', size: '~3.19 GB', sizeGB: 3.19, code: true },
+    llama3: { id: 'onnx-community/Llama-3.2-3B-Instruct-ONNX', label: 'Llama 3.2 Instruct · 3B', size: '~3.40 GB', sizeGB: 3.40, code: false }
   };
   // Model/runtime files are downloaded, but prompts are never sent to an inference API.
   const SYSTEM_PROMPT = 'You are a capable coding assistant. Follow the user request directly. If asked for a complete program, provide complete, runnable code rather than an outline or placeholders. For a single-file HTML game, put all HTML, CSS, and JavaScript in one self-contained HTML code block; keep it compact but complete so it fits the response limit. Do not claim that code is available elsewhere; write it. Be concise outside the code and never invent an inability to help with ordinary benign coding tasks. You do not have web access or external tools.';
@@ -20,11 +31,12 @@
   let activeId = localStorage.getItem(storage.active);
   let model = null;
   let loadedModelId = null;
+  let loadedModelLabel = null;
   let modelPromise = null;
   let transformers = null;
   let activeStopper = null;
   let activeRun = null;
-  let largeModelConfirmed = false;
+  const confirmedLargeModels = new Set();
 
   function loadChats() {
     try {
@@ -45,7 +57,7 @@
       el.className = 'model-status' + (state ? ' ' + state : '');
     });
   }
-  function selectedModel() { return MODELS[els.modelSelect.value] || MODELS.qwen; }
+  function selectedModel() { return MODELS[els.modelSelect.value] || MODELS.auto; }
   function checkSupport() {
     if (typeof WebAssembly === 'undefined' || !('WebAssembly' in window)) {
       showStatus('This browser lacks WebAssembly support', 'warn');
@@ -56,13 +68,17 @@
     return true;
   }
   async function loadModel(choice) {
-    if (model && loadedModelId === choice.id) return model;
+    if (model && loadedModelId === choice.id) {
+      loadedModelLabel = choice.label;
+      return model;
+    }
     if (modelPromise) return modelPromise;
     if (!checkSupport()) throw new Error('This browser does not support WebAssembly, which the local model needs.');
     if (model) {
       const previous = model;
       model = null;
       loadedModelId = null;
+      loadedModelLabel = null;
       try { await previous.model?.dispose?.(); } catch { /* release best-effort */ }
     }
     showStatus('Loading ' + choice.label + ' locally… first download may take a while', '');
@@ -82,6 +98,7 @@
     }).then(loaded => {
       model = loaded;
       loadedModelId = choice.id;
+      loadedModelLabel = choice.label;
       modelPromise = null;
       showStatus(choice.label + ' ready · local', 'ready');
       return model;
@@ -187,10 +204,10 @@
 
   async function sendMessage(text) {
     const choice = selectedModel();
-    if (choice.id === MODELS.qwen.id && !largeModelConfirmed) {
-      const accepted = window.confirm('Qwen2.5-Coder 1.5B is tuned for code, but its first download is about 1.9 GB and it needs substantial free memory. Continue? Choose Small in the model menu to avoid this large download.');
+    if (choice.sizeGB >= 1 && !confirmedLargeModels.has(choice.id)) {
+      const accepted = window.confirm(choice.label + ' downloads about ' + choice.size + ' of model weights and can require substantially more free memory while running. Prompts stay on this device. Continue?');
       if (!accepted) return;
-      largeModelConfirmed = true;
+      confirmedLargeModels.add(choice.id);
     }
     const chat = ensureChat();
     if (chat.messages.length === 0) chat.title = text.trim().slice(0, 44) || 'New chat';
@@ -227,7 +244,7 @@
         }
       });
       await generator(input, {
-        max_new_tokens: choice.id === MODELS.qwen.id ? 1800 : 256,
+        max_new_tokens: choice.code ? (choice.sizeGB >= 1.5 ? 1800 : 900) : 512,
         do_sample: false,
         streamer,
         stopping_criteria: stopper
@@ -251,7 +268,7 @@
       activeRun = null;
       activeStopper = null;
       updateButtons(false);
-      if (model) showStatus(MODELS[loadedModelId === MODELS.qwen.id ? 'qwen' : 'smol'].label + ' ready · local', 'ready');
+      if (model) showStatus((loadedModelLabel || 'Local model') + ' ready · local', 'ready');
     }
   }
 
