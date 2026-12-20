@@ -18,15 +18,15 @@
       <div class="brand">◉ &nbsp;HackerAi</div>
       <button class="new-chat" id="newChat">＋ &nbsp;New chat</button>
       <div class="chat-list" id="chatList"></div>
-      <div class="sidebar-footer"><button class="settings-button" id="settingsButton">↻ &nbsp; Check local AI</button><div class="model-status" id="sidebarStatus" role="status" aria-live="polite">Smart model downloads on first use</div></div>
+      <div class="sidebar-footer"><button class="settings-button" id="settingsButton">↻ &nbsp; Check local AI</button><div class="model-status" id="sidebarStatus" role="status" aria-live="polite">Code model downloads on first use</div></div>
     </aside>
     <main class="main">
-      <header class="topbar"><button class="mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button><div class="topbar-title">Chat</div><select id="modelSelect" aria-label="Choose local model" title="Choose local model"><option value="qwen">Smart · 1.5B</option><option value="smol">Small · 135M</option></select><div class="model-status" id="modelStatus" role="status" aria-live="polite">Smart 1.5B · downloads on first use</div></header>
+      <header class="topbar"><button class="mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button><div class="topbar-title">Chat</div><select id="modelSelect" aria-label="Choose local model" title="Choose local model"><option value="qwen">Code · 1.5B</option><option value="smol">Small · 135M</option></select><div class="model-status" id="modelStatus" role="status" aria-live="polite">Code 1.5B · downloads on first use</div></header>
       <section class="messages" id="messages" aria-live="polite"></section>
-      <div class="composer-wrap"><form class="composer" id="composer"><textarea id="prompt" rows="1" placeholder="Message HackerAi" aria-label="Message"></textarea><button class="icon-button" id="sendButton" type="submit" aria-label="Send">↑</button><button class="icon-button stop" id="stopButton" type="button" aria-label="Stop generating" title="Stop" hidden>■</button></form><div class="hint">HackerAi can make mistakes. Smart mode downloads about 1.8 GB once; prompts stay on-device. Choose Small for a lighter model.</div></div>
+      <div class="composer-wrap"><form class="composer" id="composer"><textarea id="prompt" rows="1" placeholder="Message HackerAi" aria-label="Message"></textarea><button class="icon-button" id="sendButton" type="submit" aria-label="Send">↑</button><button class="icon-button stop" id="stopButton" type="button" aria-label="Stop generating" title="Stop" hidden>■</button></form><div class="hint">HackerAi can make mistakes. Code mode downloads about 1.9 GB once; prompts stay on-device. Choose Small for a lighter model.</div></div>
     </main>
   </div>
 
-<script type="module" src="./app.js?v=20261220-qwen-15b-1"></script>
+<script type="module" src="./app.js?v=20261220-qwen-coder-1"></script>
 </body>
 </html>
