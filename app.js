@@ -85,6 +85,17 @@
     closeSidebar();
   }
   function ensureChat() { if (!activeChat()) createChat(); return activeChat(); }
+  function deleteChat(chatId) {
+    if (activeId === chatId && activeRun) {
+      activeRun.stopped = true;
+      activeStopper?.interrupt();
+    }
+    chats = chats.filter(chat => chat.id !== chatId);
+    if (activeId === chatId) activeId = chats[0]?.id || null;
+    persist();
+    renderMessages();
+    $('newChat').focus();
+  }
   function escapeHtml(text) {
     return String(text).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   }
@@ -117,17 +128,32 @@
   function renderChatList() {
     els.chatList.innerHTML = '';
     chats.forEach(chat => {
-      const button = document.createElement('button');
-      button.className = 'chat-row' + (chat.id === activeId ? ' active' : '');
-      button.textContent = chat.title || 'New chat';
-      button.title = button.textContent;
-      button.onclick = () => {
+      const entry = document.createElement('div');
+      entry.className = 'chat-entry' + (chat.id === activeId ? ' active' : '');
+      const title = chat.title || 'New chat';
+      const openButton = document.createElement('button');
+      openButton.type = 'button';
+      openButton.className = 'chat-row';
+      openButton.textContent = title;
+      openButton.title = title;
+      openButton.onclick = () => {
         activeId = chat.id;
         persist();
         renderMessages();
         closeSidebar();
       };
-      els.chatList.append(button);
+      const deleteButton = document.createElement('button');
+      deleteButton.type = 'button';
+      deleteButton.className = 'delete-chat';
+      deleteButton.textContent = '×';
+      deleteButton.title = 'Delete chat';
+      deleteButton.setAttribute('aria-label', 'Delete chat: ' + title);
+      deleteButton.onclick = event => {
+        event.stopPropagation();
+        if (window.confirm('Delete “' + title + '”? This cannot be undone.')) deleteChat(chat.id);
+      };
+      entry.append(openButton, deleteButton);
+      els.chatList.append(entry);
     });
   }
   function addStoredMessage(chat, message) { chat.messages.push(message); persist(); }
