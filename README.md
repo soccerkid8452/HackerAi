@@ -8,7 +8,7 @@ The app is designed for modern browsers with JavaScript modules and WebAssembly.
 
 On first use, the page downloads the Transformers.js runtime from jsDelivr and the quantized `onnx-community/SmolLM2-135M-Instruct-ONNX-MHA` model files from Hugging Face. The browser caches these files for later use. Initial download and inference may be slow, especially on phones or older devices. If either asset host is blocked, loading fails with an error in the chat.
 
-**Prompts and responses are processed locally**; the app does not send conversation text to an inference service. Chat history stays in this browser's `localStorage`. Model/runtime downloads are external static assets, not a hosted inference API. The compact model is much less capable than large cloud models.
+**Prompts and responses are processed locally**; the app does not send conversation text to an inference service. Chat history stays in this browser's `localStorage`; use the × button beside a chat in the sidebar to delete that chat. Model/runtime downloads are external static assets, not a hosted inference API. The compact model is much less capable than large cloud models.
 
 ## Publish on GitHub Pages
 
