@@ -6,9 +6,11 @@ A static chat page that runs a compact language model locally in the browser usi
 
 The app is designed for modern browsers with JavaScript modules and WebAssembly. It uses a CPU/WASM backend rather than the browser-specific Prompt API or requiring WebGPU, so it should work in a much broader range of browsers. No web app can guarantee support in every old, restricted, or unusual browser; HTTPS, a working WebAssembly implementation, enough memory, and outbound access for initial downloads are required.
 
-On first use, the page downloads the Transformers.js runtime from jsDelivr and the quantized `onnx-community/SmolLM2-135M-Instruct-ONNX-MHA` model files from Hugging Face. The browser caches these files for later use. Initial download and inference may be slow, especially on phones or older devices. If either asset host is blocked, loading fails with an error in the chat.
+The model menu offers two local choices. **Smart (default)** uses `onnx-community/Qwen2.5-1.5B-Instruct` with q4 weights (about 1.8 GB for the model file); **Small** uses `onnx-community/SmolLM2-135M-Instruct-ONNX-MHA` for lower download and memory requirements. The browser asks before downloading the larger model. It may be too slow or memory-intensive on older phones and low-memory devices.
 
-**Prompts and responses are processed locally**; the app does not send conversation text to an inference service. Chat history stays in this browser's `localStorage`; use the × button beside a chat in the sidebar to delete that chat. Model/runtime downloads are external static assets, not a hosted inference API. The compact model is much less capable than large cloud models.
+On first use, the page downloads the Transformers.js runtime from jsDelivr and the selected quantized model files from Hugging Face. The browser caches these files for later use. If either asset host is blocked, loading fails with an error in the chat.
+
+**Prompts and responses are processed locally**; the app does not send conversation text to an inference service. Chat history stays in this browser's `localStorage`; use the × button beside a chat in the sidebar to delete that chat. Model/runtime downloads are external static assets, not a hosted inference API. Even the larger local model remains less capable than large cloud models.
 
 ## Publish on GitHub Pages
 
