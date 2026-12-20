@@ -15,7 +15,7 @@ The model picker is ordered by approximate q4 model-weight download size, smalle
 | Qwen2.5 Instruct · 0.5B (new) | 786 MB |
 | Gemma 3 Instruct · 1B (new) | 859 MB |
 | Qwen2.5-Coder · 0.5B (new) | 862 MB |
-| TinyLlama Chat · 1.1B (new) | 910 MB |
+| VERO Spark Instruct · 1.12B (new) | 974 MB |
 | Llama 3.2 Instruct · 1B (new) | 1.69 GB |
 | Qwen2.5 Instruct · 1.5B (new) | 1.79 GB |
 | Qwen2.5-Coder · 1.5B (existing; coding-focused) | 1.92 GB |
@@ -36,7 +36,7 @@ The selected model weights and the Transformers.js runtime are downloaded from H
 - [Qwen2.5 0.5B Instruct ONNX](https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct)
 - [Gemma 3 1B ONNX GQA](https://huggingface.co/onnx-community/gemma-3-1b-it-ONNX-GQA)
 - [Qwen2.5-Coder 0.5B ONNX](https://huggingface.co/onnx-community/Qwen2.5-Coder-0.5B-Instruct)
-- [TinyLlama 1.1B ONNX](https://huggingface.co/Xenova/TinyLlama-1.1B-Chat-v1.0)
+- [VERO Spark Instruct ONNX](https://huggingface.co/MagmaStudios/VERO-Spark-Instruct-ONNX)
 - [Llama 3.2 1B ONNX](https://huggingface.co/onnx-community/Llama-3.2-1B-Instruct-ONNX)
 - [Helium 1 Preview 2B ONNX](https://huggingface.co/onnx-community/helium-1-preview-2b-ONNX)
 - [Qwen2.5 1.5B Instruct ONNX](https://huggingface.co/onnx-community/Qwen2.5-1.5B-Instruct)

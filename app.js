@@ -10,7 +10,7 @@
     qwen25: { id: 'onnx-community/Qwen2.5-0.5B-Instruct', label: 'Qwen2.5 Instruct · 0.5B', size: '~786 MB', sizeGB: 0.786, code: false },
     gemma3: { id: 'onnx-community/gemma-3-1b-it-ONNX-GQA', label: 'Gemma 3 Instruct · 1B', size: '~859 MB', sizeGB: 0.859, code: false },
     coder05: { id: 'onnx-community/Qwen2.5-Coder-0.5B-Instruct', label: 'Qwen2.5-Coder · 0.5B', size: '~862 MB', sizeGB: 0.862, code: true },
-    tinyllama: { id: 'Xenova/TinyLlama-1.1B-Chat-v1.0', label: 'TinyLlama Chat · 1.1B', size: '~910 MB', sizeGB: 0.910, code: false },
+    vero: { id: 'MagmaStudios/VERO-Spark-Instruct-ONNX', label: 'VERO Spark Instruct · 1.12B', size: '~974 MB', sizeGB: 0.974, code: false },
     llama1: { id: 'onnx-community/Llama-3.2-1B-Instruct-ONNX', label: 'Llama 3.2 Instruct · 1B', size: '~1.69 GB', sizeGB: 1.69, code: false },
     qwen15: { id: 'onnx-community/Qwen2.5-1.5B-Instruct', label: 'Qwen2.5 Instruct · 1.5B', size: '~1.79 GB', sizeGB: 1.79, code: false },
     coder15: { id: 'onnx-community/Qwen2.5-Coder-1.5B-Instruct', label: 'Qwen2.5-Coder · 1.5B', size: '~1.92 GB', sizeGB: 1.92, code: true },
