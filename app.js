@@ -42,7 +42,7 @@
   }
   async function checkAvailability() {
     if (!('LanguageModel' in window)) {
-      showStatus('On-device AI not supported in this browser', 'warn');
+      showStatus('On-device AI unsupported here · try compatible desktop Chrome', 'warn');
       return 'unavailable';
     }
     try {
@@ -50,7 +50,7 @@
       if (state === 'available') showStatus('On-device AI ready · no API keys', 'ready');
       else if (state === 'downloadable') showStatus('Model download needed · send a message to start', '');
       else if (state === 'downloading') showStatus('On-device model is downloading…', '');
-      else showStatus('On-device AI unavailable on this device', 'warn');
+      else showStatus('On-device AI unavailable · check browser and device support', 'warn');
       return state;
     } catch (error) {
       showStatus('Could not check on-device AI: ' + error.message, 'warn');
